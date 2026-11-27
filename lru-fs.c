@@ -1147,21 +1147,24 @@ static int lf_chown(const char *path, uid_t uid, gid_t gid, struct fuse_file_inf
 static int lf_utimens(const char *path, const struct timespec tv[2], struct fuse_file_info *fi)
 {
 	char p[PATH_MAX];
+	/* atime is lru-fs's "last used" clock (see last_use): callers may set any
+	 * mtime, but setting times is itself a use, so atime becomes now */
+	const struct timespec ts[2] = { { 0, UTIME_NOW }, tv ? tv[1] : (struct timespec){ 0, UTIME_NOW } };
 	struct handle *h = fh_of(fi);
 	if (h) {
 		pthread_rwlock_rdlock(&h->n->io);
-		int r = futimens(h->fd, tv);
+		int r = futimens(h->fd, ts);
 		pthread_rwlock_unlock(&h->n->io);
 		return r < 0 ? -errno : 0;
 	}
 	int t = tier_of(path);
 	tpath(p, t, path);
-	if (utimensat(AT_FDCWD, p, tv, AT_SYMLINK_NOFOLLOW) == 0)
+	if (utimensat(AT_FDCWD, p, ts, AT_SYMLINK_NOFOLLOW) == 0)
 		return 0;
 	if (errno != ENOENT)
 		return -errno;
 	tpath(p, !t, path);
-	return utimensat(AT_FDCWD, p, tv, AT_SYMLINK_NOFOLLOW) < 0 ? -errno : 0;
+	return utimensat(AT_FDCWD, p, ts, AT_SYMLINK_NOFOLLOW) < 0 ? -errno : 0;
 }
 
 static int lf_truncate(const char *path, off_t size, struct fuse_file_info *fi)
@@ -1445,6 +1448,10 @@ static const struct fuse_operations ops = {
 
 /* ---- expiry ------------------------------------------------------------ */
 
+/* When a file was last touched. atime is kept honest: release stamps it, and
+ * lf_utimens never lets a caller backdate it, so a copy made a second ago by
+ * cp -p / tar / rsync -a / copy2 (old mtime) still counts as fresh.
+ * Migrations preserve it, so moving between tiers doesn't reorder the LRU. */
 static time_t last_use(const struct stat *st)
 {
 	return st->st_atime > st->st_mtime ? st->st_atime : st->st_mtime;
@@ -1509,7 +1516,7 @@ static int sweep_cb(const char *abs, const struct stat *st, int type, struct FTW
 		if (sweep_tier == T_RAM) {
 			/* ram mirrors are disposable once empty */
 			rmdir(abs);
-		} else if (cfg.ttl && now - st->st_mtime > cfg.ttl) {
+		} else if (cfg.ttl && now - last_use(st) > cfg.ttl) {
 			char p[PATH_MAX];
 			struct stat x;
 			tpath(p, T_RAM, rel);
@@ -1904,7 +1911,7 @@ static int scan_cb(const char *abs, const struct stat *st, int type, struct FTW 
 	}
 	struct node *n = node_new(rel, T_RAM);
 	n->bytes = (off_t)st->st_blocks * 512;
-	n->last = st->st_atime > st->st_mtime ? st->st_atime : st->st_mtime;
+	n->last = last_use(st);
 	if (nseeds == seeds_cap) {
 		seeds_cap = seeds_cap ? seeds_cap * 2 : 1024;
 		seeds = realloc(seeds, seeds_cap * sizeof(*seeds));

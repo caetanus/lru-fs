@@ -226,6 +226,10 @@ Use caminhos absolutos ali; `~` e `$HOME` não valem no fstab.
   `git clone` local e afins caem para cópia sozinhos.
 - `rename` com `RENAME_EXCHANGE` não é suportado (`EINVAL`); `RENAME_NOREPLACE` é.
 - Sem atributos estendidos (xattrs).
+- **O atime é o relógio de "último uso" do lru-fs.** Ao mudar as datas de um
+  arquivo (`touch -d`, `cp -p`, `tar`, `rsync -a`), o mtime pedido é mantido,
+  mas o atime vira *agora*: uma cópia feita há um segundo com as datas antigas
+  da origem não pode parecer expirada.
 - Arquivo apagado enquanto aberto some do diretório na hora (o `rmdir` do pai
   funciona) e continua legível e gravável pelo descritor até fechar. Só o
   `fstat()` nesse descritor falha (`ESTALE`) se o **diretório** dele também

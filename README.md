@@ -225,6 +225,9 @@ Use absolute paths there; `~` and `$HOME` don't expand in fstab.
   friends fall back to copying on their own.
 - `rename` with `RENAME_EXCHANGE` isn't supported (`EINVAL`); `RENAME_NOREPLACE` is.
 - No extended attributes.
+- **atime is lru-fs's "last used" clock.** Setting times (`touch -d`, `cp -p`,
+  `tar`, `rsync -a`) keeps the mtime you ask for, but atime becomes *now*:
+  a copy made a second ago with its source's old dates must not look expired.
 - A file deleted while open leaves the directory at once (so `rmdir` of its
   parent works) and stays readable and writable through its descriptor until
   closed. Only `fstat()` on that descriptor fails (`ESTALE`) if its

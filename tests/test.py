@@ -181,7 +181,8 @@ def t_misc(m):
     os.chmod(p, 0o600)
     os.utime(p, (1_000_000, 2_000_000))
     st = os.stat(p)
-    check(st.st_mode & 0o777 == 0o600 and st.st_mtime == 2_000_000, "chmod/utime pass through")
+    check(st.st_mode & 0o777 == 0o600 and st.st_mtime == 2_000_000, "chmod and the mtime from utime pass through")
+    check(time.time() - st.st_atime < 60, "utime can't backdate atime, lru-fs's last-use clock")
     os.truncate(p, 100)
     check(os.path.getsize(p) == 100, "truncate grows")
     try:
@@ -274,21 +275,22 @@ def t_concurrent(m):
 
 
 def t_quota(work):
+    for d in ("ram", "disk"):  # leftovers of earlier tests would be the true LRU victims
+        shutil.rmtree(os.path.join(work, d), ignore_errors=True)
     with Mount(work, max_size="12M", ram_limit="4M", max_file="2M", scan_interval="1h") as m:
         st = os.statvfs(m.mnt)
         check(st.f_blocks * st.f_frsize == 12 * MiB, "df reports max_size as the filesystem size")
-        old = time.time() - 3600
-        for i in range(6):
+        for i in range(6):  # q0 is the least recently used (utime can't fake that: ctime counts)
             with open(m.p_(f"q{i}"), "wb") as f:
                 f.write(blob(MiB + 1000 * i, 200 + i))
-            os.utime(m.p_(f"q{i}"), (old + i, old + i))  # q0 is the least recently used
+            time.sleep(1.05)
         st = os.statvfs(m.mnt)
         check(st.f_bavail * st.f_frsize < 6 * MiB, f"df free space shrinks ({st.f_bavail * st.f_frsize / MiB:.1f} MiB)")
         with open(m.p_("new"), "wb") as f:
-            f.write(blob(5 * MiB, 300))
+            f.write(blob(8 * MiB, 300))
         left = sorted(n for n in os.listdir(m.mnt) if n.startswith("q"))
         check("q0" not in left and "q5" in left, f"over max_size the least recently used go first ({left})")
-        check(open(m.p_("new"), "rb").read() == blob(5 * MiB, 300), "the write that needed room landed")
+        check(open(m.p_("new"), "rb").read() == blob(8 * MiB, 300), "the write that needed room landed")
         fd = os.open(m.p_("q5"), os.O_RDONLY)
         try:
             with open(m.p_("huge"), "wb") as f:
@@ -382,6 +384,22 @@ def t_percent(work):
     check(r.returncode != 0, "max_file refuses a percentage")
 
 
+def t_preserved_times(work):
+    """cp -p / copy2 / tar copy old timestamps; a fresh copy must not look expired."""
+    with Mount(work, ram_limit="4M", max_file="1M", wipe="5d", scan_interval="1s") as m:
+        ancient = time.time() - 30 * 86400
+        for name, size in (("big", 2 * MiB), ("small", 1000)):  # big lives on disk, small in ram
+            with open(m.p_(name), "wb") as f:
+                f.write(blob(size, 700))
+            os.utime(m.p_(name), (ancient, ancient))
+        check(m.tier("big") == "disk", "the big copy landed on the disk tier")
+        time.sleep(2.5)  # a couple of sweeps
+        check(os.path.exists(m.p_("big")) and os.path.exists(m.p_("small")),
+              "files just copied with old timestamps survive the sweep")
+        os.unlink(m.p_("big"))
+        os.unlink(m.p_("small"))
+
+
 def main():
     work = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
     for d in ("ram", "disk", "mnt"):
@@ -424,7 +442,7 @@ def main():
         check(not files, f"ram tier starts empty after flush ({files})")
         check(open(m.p_("keep")).read() == "persist", "contents survive remount")
 
-    for f in (t_quota, t_percent, t_wipe_never, t_mount_helper):
+    for f in (t_quota, t_percent, t_preserved_times, t_wipe_never, t_mount_helper):
         print(f.__name__)
         f(work)
 
