@@ -78,6 +78,39 @@ a headless box), let your user services start at boot instead:
 sudo loginctl enable-linger $USER
 ```
 
+**On WSL** (Windows): WSL2 only, since WSL1 has no FUSE. Install the `.deb`
+inside your Ubuntu/Debian distro as above, then:
+
+1. Turn on systemd, so the unit can start by itself. In `/etc/wsl.conf`:
+
+   ```ini
+   [boot]
+   systemd=true
+   ```
+
+   Run `wsl --shutdown` in PowerShell and open the distro again.
+
+2. Put the RAM tier on a real RAM filesystem. On WSL `/tmp` lives on the
+   virtual disk, not in RAM, so point `ram_dir` at `/dev/shm`:
+
+   ```sh
+   echo 'LRUFS_ARGS=-o ram_dir=/dev/shm/lru-fs,ram_limit=10%' > ~/.config/lru-fs.conf
+   ```
+
+3. Enable it and let it start with the distro, even before you open a shell:
+
+   ```sh
+   systemctl --user enable --now lru-fs
+   sudo loginctl enable-linger $USER
+   ```
+
+Without systemd, mount it from `~/.bashrc` instead, before the `TMPDIR`
+lines below (it runs in the background and only mounts once):
+
+```sh
+mountpoint -q ~/scratch || { mkdir -p ~/scratch; lru-fs -o ram_dir=/dev/shm/lru-fs,ram_limit=10% ~/scratch; }
+```
+
 Now make the agent harnesses (Claude Code, Codex, Cursor, Aider, …) use it as
 their temp dir. They, and every tool they run, put temporary files in
 `$TMPDIR`; without it they fall back to `/tmp`, which is RAM. Add this to

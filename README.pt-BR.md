@@ -79,6 +79,40 @@ um servidor sem tela), deixe seus serviços de usuário subirem já no boot:
 sudo loginctl enable-linger $USER
 ```
 
+**No WSL** (Windows): só WSL2, porque o WSL1 não tem FUSE. Instale o `.deb`
+dentro da sua distro Ubuntu/Debian como acima, e depois:
+
+1. Ligue o systemd, para o serviço subir sozinho. Em `/etc/wsl.conf`:
+
+   ```ini
+   [boot]
+   systemd=true
+   ```
+
+   Rode `wsl --shutdown` no PowerShell e abra a distro de novo.
+
+2. Ponha a parte da RAM numa pasta que é RAM de verdade. No WSL o `/tmp` fica
+   no disco virtual, não na RAM, então aponte o `ram_dir` para o `/dev/shm`:
+
+   ```sh
+   echo 'LRUFS_ARGS=-o ram_dir=/dev/shm/lru-fs,ram_limit=10%' > ~/.config/lru-fs.conf
+   ```
+
+3. Ligue o serviço e deixe ele subir junto com a distro, mesmo antes de você
+   abrir um terminal:
+
+   ```sh
+   systemctl --user enable --now lru-fs
+   sudo loginctl enable-linger $USER
+   ```
+
+Sem systemd, monte pelo `~/.bashrc`, antes das linhas do `TMPDIR` abaixo
+(ele roda em segundo plano e só monta uma vez):
+
+```sh
+mountpoint -q ~/scratch || { mkdir -p ~/scratch; lru-fs -o ram_dir=/dev/shm/lru-fs,ram_limit=10% ~/scratch; }
+```
+
 Agora faça os harnesses dos agentes (Claude Code, Codex, Cursor, Aider, …)
 usarem o lru-fs como pasta temporária. Eles, e toda ferramenta que rodam,
 gravam temporários em `$TMPDIR`; sem ele, caem no `/tmp`, que é RAM.
