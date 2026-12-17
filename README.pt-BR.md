@@ -71,6 +71,14 @@ systemctl --user enable --now lru-fs
 df -h ~/scratch
 ```
 
+O `enable` faz ele montar sozinho depois de todo reboot, assim que você faz
+login. Se os agentes rodam sem você logado (sessões tmux abertas no boot, SSH,
+um servidor sem tela), deixe seus serviços de usuário subirem já no boot:
+
+```sh
+sudo loginctl enable-linger $USER
+```
+
 Agora faça os harnesses dos agentes (Claude Code, Codex, Cursor, Aider, …)
 usarem o lru-fs como pasta temporária. Eles, e toda ferramenta que rodam,
 gravam temporários em `$TMPDIR`; sem ele, caem no `/tmp`, que é RAM.

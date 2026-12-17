@@ -70,6 +70,14 @@ systemctl --user enable --now lru-fs
 df -h ~/scratch
 ```
 
+`enable` makes it mount automatically after every reboot, as soon as you log
+in. If agents run without you logged in (tmux sessions started at boot, SSH,
+a headless box), let your user services start at boot instead:
+
+```sh
+sudo loginctl enable-linger $USER
+```
+
 Now make the agent harnesses (Claude Code, Codex, Cursor, Aider, …) use it as
 their temp dir. They, and every tool they run, put temporary files in
 `$TMPDIR`; without it they fall back to `/tmp`, which is RAM. Add this to
