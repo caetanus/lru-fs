@@ -50,6 +50,32 @@ O lru-fs é uma pasta, `~/scratch`, que limpa a bagunça dos agentes sozinha:
 
 Aponte seus agentes para `~/scratch` e esqueça o assunto.
 
+## Instalação rápida
+
+```sh
+# Arch / Manjaro / Omarchy (pacote no AUR em breve)
+git clone https://github.com/caetanus/lru-fs
+cd lru-fs/packaging/aur && makepkg -si
+
+# Debian / Ubuntu: .deb da página de Releases
+sudo apt install ./lru-fs_0.1.0_amd64.deb
+
+# Fedora: .rpm da página de Releases
+sudo dnf install ./lru-fs-0.1.0-1.fc*.x86_64.rpm
+```
+
+Depois ligue e confira que está montado:
+
+```sh
+systemctl --user enable --now lru-fs
+df -h ~/scratch
+```
+
+Por fim, diga aos seus agentes para usá-lo: cole o [trecho de Scratch](#apontar-as-ferramentas-para-lá)
+no seu `CLAUDE.md` / `AGENTS.md`. Os pacotes estão em
+[Releases](https://github.com/caetanus/lru-fs/releases); compilar do código e
+as opções estão em [Instalar](#instalar).
+
 ## Como funciona
 
 O lru-fs é um sistema de arquivos FUSE sobre duas pastas comuns:

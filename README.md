@@ -49,6 +49,32 @@ lru-fs is a folder, `~/scratch`, that cleans up after the agents on its own:
 
 Point your agents at `~/scratch` and stop thinking about it.
 
+## Quick install
+
+```sh
+# Arch / Manjaro / Omarchy (AUR package coming soon)
+git clone https://github.com/caetanus/lru-fs
+cd lru-fs/packaging/aur && makepkg -si
+
+# Debian / Ubuntu: .deb from Releases
+sudo apt install ./lru-fs_0.1.0_amd64.deb
+
+# Fedora: .rpm from Releases
+sudo dnf install ./lru-fs-0.1.0-1.fc*.x86_64.rpm
+```
+
+Then turn it on and check it's mounted:
+
+```sh
+systemctl --user enable --now lru-fs
+df -h ~/scratch
+```
+
+Finally tell your agents to use it: add the [Scratch snippet](#point-your-tools-at-it)
+to your `CLAUDE.md` / `AGENTS.md`. Packages are on the
+[Releases](https://github.com/caetanus/lru-fs/releases) page; building from
+source and options are in [Install](#install).
+
 ## How it works
 
 lru-fs is a FUSE filesystem over two ordinary directories:
