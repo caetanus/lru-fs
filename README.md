@@ -70,8 +70,28 @@ systemctl --user enable --now lru-fs
 df -h ~/scratch
 ```
 
-Finally tell your agents to use it: add the [Scratch snippet](#point-your-tools-at-it)
-to your `CLAUDE.md` / `AGENTS.md`. Packages are on the
+Now make the agent harnesses (Claude Code, Codex, Cursor, Aider, …) use it as
+their temp dir. They, and every tool they run, put temporary files in
+`$TMPDIR`; without it they fall back to `/tmp`, which is RAM. Add this to
+`~/.zshrc` or `~/.bashrc`, so every terminal that starts an agent gets it:
+
+```sh
+# temp files go to lru-fs, not to /tmp (RAM)
+if mountpoint -q ~/scratch; then
+  export TMPDIR=~/scratch/tmp
+  mkdir -p "$TMPDIR"
+fi
+```
+
+Open a new terminal and start your agents from it (`echo $TMPDIR` should
+print `…/scratch/tmp`). Claude Code, for instance, then keeps its session
+scratchpad under `~/scratch/tmp`. The `mountpoint` check keeps `/tmp` as the
+fallback if lru-fs isn't running.
+
+Last, tell the agents themselves: paste the
+[Scratch snippet](#point-your-tools-at-it) into your `CLAUDE.md` / `AGENTS.md`,
+so the files they create on purpose (clones, builds, downloads) go to
+`~/scratch` too. Packages are on the
 [Releases](https://github.com/caetanus/lru-fs/releases) page; building from
 source and options are in [Install](#install).
 

@@ -71,8 +71,29 @@ systemctl --user enable --now lru-fs
 df -h ~/scratch
 ```
 
-Por fim, diga aos seus agentes para usá-lo: cole o [trecho de Scratch](#apontar-as-ferramentas-para-lá)
-no seu `CLAUDE.md` / `AGENTS.md`. Os pacotes estão em
+Agora faça os harnesses dos agentes (Claude Code, Codex, Cursor, Aider, …)
+usarem o lru-fs como pasta temporária. Eles, e toda ferramenta que rodam,
+gravam temporários em `$TMPDIR`; sem ele, caem no `/tmp`, que é RAM.
+Coloque isto no `~/.zshrc` ou `~/.bashrc`, para todo terminal que abre um
+agente já sair configurado:
+
+```sh
+# temporários vão para o lru-fs, não para o /tmp (RAM)
+if mountpoint -q ~/scratch; then
+  export TMPDIR=~/scratch/tmp
+  mkdir -p "$TMPDIR"
+fi
+```
+
+Abra um terminal novo e inicie os agentes a partir dele (`echo $TMPDIR` deve
+mostrar `…/scratch/tmp`). O Claude Code, por exemplo, passa a guardar o
+scratchpad da sessão em `~/scratch/tmp`. O teste com `mountpoint` mantém o
+`/tmp` como reserva se o lru-fs não estiver rodando.
+
+Por último, avise os próprios agentes: cole o
+[trecho de Scratch](#apontar-as-ferramentas-para-lá) no seu `CLAUDE.md` /
+`AGENTS.md`, para que os arquivos que eles criam de propósito (clones, builds,
+downloads) também vão para o `~/scratch`. Os pacotes estão em
 [Releases](https://github.com/caetanus/lru-fs/releases); compilar do código e
 as opções estão em [Instalar](#instalar).
 
