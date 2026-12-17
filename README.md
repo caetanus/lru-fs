@@ -5,8 +5,8 @@
 <h1 align="center">lru-fs</h1>
 
 <p align="center">
-  <b>Scratch space for AI agents (and builds, and you):</b><br>
-  recently used files in RAM, the rest on disk, untouched files wiped.
+  <b>Many AI agents fill <code>/tmp</code> until RAM runs out,<br>or fill the disk if you move them there.</b><br>
+  lru-fs is a scratch folder that keeps both under control on its own.
 </p>
 
 <p align="center">
@@ -19,37 +19,35 @@
 
 ## The problem
 
-My workstation kept freezing, or running out of disk, and the cause wasn't
-any heavy program: it was the scratchpads of AI agents.
+**Run many AI agents at once and they fill your machine with temporary files.**
 
-AI coding agents produce a lot of scratch: test clones, throwaway builds,
-downloads, intermediate outputs, probe scripts. They put it in one of two
-places, and both go wrong.
+Every coding agent (Claude Code, Codex, Cursor, …) creates scratch files
+while it works: cloned repos to test something, throwaway builds, downloads,
+logs, intermediate outputs. They almost never delete them afterwards. One
+agent makes little mess. Ten agents running for a few days pile up gigabytes.
 
-**`/tmp` is RAM.** On most modern distros `/tmp` is a tmpfs: every byte written
-there takes memory, and without swap the kernel can't give it back until
-someone deletes the file. Agents rarely clean up. Leave a dozen sessions open
-for a few days and gigabytes of forgotten clones and `cc*.s` files sit in RAM
-next to the agents themselves, until memory runs out and the machine
-freezes or the OOM killer starts picking processes.
+Where those files go, something runs out:
 
-**`~/.cache` is disk, forever.** Pointing agents at a disk directory fixes RAM
-and creates the opposite problem: nothing ever expires, so the junk piles up
-until the disk is full. And disk is slower for the churn of small files that
-builds and tests produce.
+| agents write to… | it's fast, but… | what happens |
+|---|---|---|
+| `/tmp` | `/tmp` is **RAM** on most Linux distros | memory runs out, the machine freezes or the OOM killer starts killing programs |
+| a folder on disk (`~/.cache`, the project dir) | nothing ever cleans it | the **disk fills up**, and then builds, browsers and the system itself break |
 
-Asking every agent to remember to clean up, and to pick the right place each
-time, doesn't work. What was missing is a place that does the right thing on
-its own:
+So you pick: lose your RAM or lose your disk. Telling every agent "remember to
+clean up and choose the right place" doesn't work; they forget.
 
-- what is being used **now** stays in **RAM**, fast, but under a hard budget;
-- everything else moves to **disk** automatically;
-- what nobody touched for **5 days disappears** automatically;
-- if the scratch grows past a **cap**, or the disk runs low, the least
-  recently used files go first.
+## The fix
 
-That's lru-fs. Mount it on `~/scratch`, tell your agents to write there, and
-RAM, disk and cleanup take care of themselves.
+lru-fs is a folder, `~/scratch`, that cleans up after the agents on its own:
+
+- files in use **now** stay in **RAM**, but never more than a set budget
+  (e.g. 10% of free memory), so RAM can't run out;
+- the rest moves to **disk** automatically;
+- files **nobody touched for 5 days are deleted** automatically;
+- if scratch gets too big, or the disk gets low, the **oldest files go
+  first**, so the disk can't fill up.
+
+Point your agents at `~/scratch` and stop thinking about it.
 
 ## How it works
 

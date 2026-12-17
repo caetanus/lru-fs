@@ -5,8 +5,8 @@
 <h1 align="center">lru-fs</h1>
 
 <p align="center">
-  <b>Scratch para agentes de IA (e para builds, e para você):</b><br>
-  arquivos usados recentemente na RAM, o resto no disco, o esquecido é apagado.
+  <b>Muitos agentes de IA enchem o <code>/tmp</code> até a RAM acabar,<br>ou enchem o disco se você os manda para lá.</b><br>
+  O lru-fs é uma pasta de scratch que controla os dois sozinha.
 </p>
 
 <p align="center">
@@ -19,36 +19,36 @@
 
 ## O problema
 
-Minha máquina de vez em quando travava, ou ficava sem disco, e o culpado não
-era nenhum programa pesado: era o scratchpad dos agentes de IA.
+**Rode muitos agentes de IA ao mesmo tempo e eles enchem a máquina de arquivos temporários.**
 
-Agentes de IA que programam geram muito arquivo temporário: clones de teste,
-builds descartáveis, downloads, saídas intermediárias, scripts de sondagem.
-Eles guardam isso em um de dois lugares, e os dois dão errado.
+Todo agente de programação (Claude Code, Codex, Cursor, …) cria arquivos de
+rascunho enquanto trabalha: repositórios clonados para testar algo, builds
+descartáveis, downloads, logs, saídas intermediárias. Quase nunca apaga
+depois. Um agente faz pouca bagunça. Dez agentes rodando por alguns dias
+acumulam gigabytes.
 
-**`/tmp` é RAM.** Na maioria das distros atuais o `/tmp` é um tmpfs: cada byte
-gravado ali ocupa memória e, sem swap, o kernel não devolve essa memória até
-alguém apagar o arquivo. Agentes quase nunca limpam. Deixe uma dúzia de
-sessões abertas por alguns dias e gigabytes de clones esquecidos e arquivos
-`cc*.s` ficam na RAM ao lado dos próprios agentes, até a memória acabar e a
-máquina travar, ou o OOM killer começar a matar processos.
+Onde quer que esses arquivos fiquem, alguma coisa acaba:
 
-**`~/.cache` é disco, para sempre.** Mandar os agentes para uma pasta no disco
-resolve a RAM e cria o problema oposto: nada expira, e o lixo se acumula até
-encher o disco. E o disco é mais lento para o vaivém de arquivos pequenos que
-builds e testes fazem.
+| os agentes gravam em… | é rápido, mas… | o que acontece |
+|---|---|---|
+| `/tmp` | na maioria das distros Linux o `/tmp` é **RAM** | a memória acaba, a máquina trava ou o OOM killer começa a matar programas |
+| uma pasta no disco (`~/.cache`, a pasta do projeto) | ninguém nunca limpa | o **disco enche**, e aí quebram builds, navegador e o próprio sistema |
 
-Pedir a cada agente que lembre de limpar, e que escolha o lugar certo toda
-vez, não funciona. Faltava um lugar que fizesse a coisa certa sozinho:
+Ou seja: você escolhe entre perder a RAM ou perder o disco. Pedir a cada
+agente "lembre de limpar e escolha o lugar certo" não funciona; eles esquecem.
 
-- o que está em uso **agora** fica na **RAM**, rápido, mas com um teto rígido;
+## A solução
+
+O lru-fs é uma pasta, `~/scratch`, que limpa a bagunça dos agentes sozinha:
+
+- o que está em uso **agora** fica na **RAM**, mas nunca passa de um limite
+  (por exemplo 10% da memória livre), então a RAM não acaba;
 - o resto vai para o **disco** automaticamente;
-- o que ninguém toca há **5 dias some** automaticamente;
-- se o scratch passar de um **teto**, ou o disco ficar apertado, os arquivos
-  usados há mais tempo saem primeiro.
+- o que **ninguém toca há 5 dias é apagado** automaticamente;
+- se o scratch crescer demais, ou o disco ficar apertado, os **arquivos mais
+  antigos saem primeiro**, então o disco não enche.
 
-Isso é o lru-fs. Monte em `~/scratch`, mande seus agentes escreverem lá, e
-RAM, disco e limpeza se resolvem sozinhos.
+Aponte seus agentes para `~/scratch` e esqueça o assunto.
 
 ## Como funciona
 
